@@ -1851,8 +1851,13 @@ def render_drgn_group(data, canvas, y_offset, show_tiles=False):
     min_col, max_col = -10, 28
     cols = max_col - min_col + 1
     rows = 12  # breath reaches body-relative row 11
-    block_w = (cols - 1) * step * body_scale + sprite_span * body_scale
-    block_h = (rows - 1) * step * body_scale + sprite_span * body_scale
+
+    # Native (unscaled) pose dimensions in pixels.
+    native_w = (cols - 1) * step + sprite_span   # 320
+    native_h = (rows - 1) * step + sprite_span   # 104
+
+    block_w = native_w * body_scale
+    block_h = native_h * body_scale
     frames_per_row_body = 4
     body_gap_x, body_gap_y = 12, 18
 
@@ -1869,7 +1874,8 @@ def render_drgn_group(data, canvas, y_offset, show_tiles=False):
         if breath_frame is not None:
             placements += compute_drgn_breath_layout(pose, breath_frame)
 
-        begin_pose(canvas, x_base, y_base, body_scale, f"dragon {frame_label}", 240, 104)
+        begin_pose(canvas, x_base, y_base, body_scale,
+                   f"dragon {frame_label}", native_w, native_h)
         for gcol, grow, tile_group, frame_idx in placements:
             set_name = DRGN_FRAME_SET_BY_INDEX.get(tile_group)
             if set_name is None:
@@ -1892,7 +1898,6 @@ def render_drgn_group(data, canvas, y_offset, show_tiles=False):
     current_y += render_brick_browser(canvas, registry, tiles_raw, current_y)
 
     return current_y - y_offset
-
 
 def compute_tako_phase_layout(table_idx):
     """
