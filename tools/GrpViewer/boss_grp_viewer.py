@@ -3058,19 +3058,27 @@ def render_akma_group(data, canvas, y_offset, show_tiles=False):
     """
     Akma (Alguien) boss.
 
-    Part 1 assembles the actual boss body (13 columns x 16 rows) for
-    each of the 6 anim_phase/flight_phase pose combinations, exactly as
-    Akma_AI_proc lays it out from AKMA_LAYOUT_TABLES/AKMA_SHAPE_BASES
-    plus the arm/head overlay tables, using each placement's tile_group
-    to pick the right AKMA_FRAMES set and anim_idx to pick the frame
-    within it. The overlay pieces are shown in their default state
-    (arm_parity=0, overlay_idx=0).
+    Part 1a assembles the actual boss body (13 columns x 16 rows) for every
+    distinct visual state the original can produce:
+      - the 6 base poses (anim_phase 0/1/2 x flight_phase 0/1) with the
+        default arm (parity 0) and head (overlay 0) overlays;
+      - one extra pose per flight phase with arm_parity=1, exposing the
+        alternate arm variant the game cycles to on odd frame_counter
+        values (arm frames 3-6);
+      - four extra poses per flight phase with overlay_idx = 1..4, walking
+        the head/secondary overlay through every 2-byte pair in
+        AKMA_SECONDARY_OVERLAY_BYTES (head frames 2-7).
 
-    Part 2 lists every unique 2x2 brick used to compose those bodies,
-    including the unused Group 6.
+    Part 1b renders the sprite set at AKMA_FRAMES["Group 6 ..."] -- the
+    thing previously labelled "unused". These are the actual projectile
+    frames Akma throws: they're spawned as a separate pseudo-monster at
+    runtime, never placed by any limb-grid walk, which is why no
+    compute_akma_body_layout() result ever contains a Group 6 cell. They
+    get their own 12-frame strip per flight phase.
+
+    Part 2 lists every unique 2x2 brick used by the above.
     """
     TILE_SIZE = 32
-    scale = 3
     current_y = y_offset
 
     tiles_raw = data + b'\x00' * (256 * TILE_SIZE)
@@ -3079,28 +3087,53 @@ def render_akma_group(data, canvas, y_offset, show_tiles=False):
     register_sheet_frames(canvas, registry, AKMA_FRAMES)
 
     # -----------------------------------------------------------------------
-    # Part 1: Render Composite Akma Body (6 pose combos: 3 poses x 2 phases)
+    # Part 1a: Render Composite Akma Body poses
     # -----------------------------------------------------------------------
+    # (flight_phase, anim_phase_pose, arm_parity, overlay_idx, label)
+    combos = [
+        # Baseline: every reachable phase/pose with default overlays
+        (0, 0, 0, 0, "phase 0 pose 0"),
+        (0, 1, 0, 0, "phase 0 pose 1"),
+        (0, 2, 0, 0, "phase 0 pose 2"),
+        (1, 0, 0, 0, "phase 1 pose 0"),
+        (1, 1, 0, 0, "phase 1 pose 1"),
+        (1, 2, 0, 0, "phase 1 pose 2"),
+        # Alternate arm variant (odd frame_counter in game)
+        (0, 0, 1, 0, "phase 0 arm parity 1"),
+        (1, 0, 1, 0, "phase 1 arm parity 1"),
+        # Alternate head/secondary overlays (overlay_idx 1-4)
+        (0, 0, 0, 1, "phase 0 overlay 1"),
+        (0, 0, 0, 2, "phase 0 overlay 2"),
+        (0, 0, 0, 3, "phase 0 overlay 3"),
+        (0, 0, 0, 4, "phase 0 overlay 4"),
+        (1, 0, 0, 1, "phase 1 overlay 1"),
+        (1, 0, 0, 2, "phase 1 overlay 2"),
+        (1, 0, 0, 3, "phase 1 overlay 3"),
+        (1, 0, 0, 4, "phase 1 overlay 4"),
+    ]
+
     GRID_STEP = 8
     body_scale = 3
     cols, rows = 13, 16
     block_w = ((cols - 1) * GRID_STEP + 16) * body_scale
     block_h = ((rows - 1) * GRID_STEP + 16) * body_scale
-    poses_per_row = 3
-    body_gap_x, body_gap_y = 20, 30
+    poses_per_row = 4
+    body_gap_x, body_gap_y = 12, 12
 
-    combos = [(phase, pose_idx) for phase in (0, 1) for pose_idx in range(3)]
-
-    for combo_idx, (phase, pose_idx) in enumerate(combos):
+    for combo_idx, (phase, pose_idx, arm_parity, overlay_idx, label) in enumerate(combos):
         col_idx = combo_idx % poses_per_row
         row_idx = combo_idx // poses_per_row
         x_base = 10 + col_idx * (block_w + body_gap_x)
         y_base = current_y + row_idx * (block_h + body_gap_y)
 
-        canvas.create_rectangle(x_base - 1, y_base - 1, x_base + block_w, y_base + block_h, outline="gray")
+        canvas.create_rectangle(x_base - 1, y_base - 1,
+                                x_base + block_w, y_base + block_h,
+                                outline="gray")
 
-        begin_pose(canvas, x_base, y_base, body_scale, f"akma phase {phase} pose {pose_idx}", 112, 136)
-        for gcol, grow, tile_group, anim_idx in compute_akma_body_layout(phase, pose_idx):
+        begin_pose(canvas, x_base, y_base, body_scale,
+                    f"akma {label}", 112, 136)
+        for gcol, grow, tile_group, anim_idx in compute_akma_body_layout(
+                phase, pose_idx, arm_parity, overlay_idx):
             set_name = AKMA_FRAME_SET_BY_INDEX.get(phase, {}).get(tile_group)
             if set_name is None:
                 continue
@@ -3108,19 +3141,73 @@ def render_akma_group(data, canvas, y_offset, show_tiles=False):
             if anim_idx >= len(frames):
                 continue
             draw_brick(canvas, frames[anim_idx], tiles_raw,
-                       x_base + gcol * GRID_STEP * body_scale,
-                       y_base + grow * GRID_STEP * body_scale,
-                       body_scale, registry, show_tiles)
+                        x_base + gcol * GRID_STEP * body_scale,
+                        y_base + grow * GRID_STEP * body_scale,
+                        body_scale, registry, show_tiles)
         end_pose(canvas)
 
     num_body_rows = (len(combos) + poses_per_row - 1) // poses_per_row
     current_y += num_body_rows * (block_h + body_gap_y) + 24
 
+    # -----------------------------------------------------------------------
+    # Part 1b: Render Akma projectiles (Group 6 Phase 0 / Phase 1)
+    # -----------------------------------------------------------------------
+    # The "Group 6" sprite set is Akma's thrown projectile, spawned as a
+    # separate pseudo-monster at runtime (never touched by populate_limb_
+    # grid). Render the full 12-frame cycle per flight phase as its own
+    # strip so these bricks show up in a pose-like context, not just in
+    # Part 2's anonymous brick listing.
+    canvas.create_text(10, current_y,
+                        text="Akma projectiles (Group 6 — spawned at runtime, not part of body grid)",
+                        anchor="nw", fill="#ffffff",
+                        font=("TkDefaultFont", 9, "bold"))
+    current_y += 22
+
+    proj_scale = POSE_IMAGE_SCALE  # keep consistent with click-to-select scale
+    proj_cell = BRICK_NATIVE * proj_scale  # 48 px
+    proj_gap = 8
+    proj_frames_per_row = 12
+
+    for phase, phase_label in ((0, "Phase 0"), (1, "Phase 1")):
+        set_name = AKMA_FRAME_SET_BY_INDEX[phase][6]
+        frames = AKMA_FRAMES[set_name]
+
+        canvas.create_text(10, current_y,
+                            text=f"Projectile {phase_label} (12-frame cycle)",
+                            anchor="nw", fill="#aaaacc",
+                            font=("TkDefaultFont", 8))
+        current_y += 16
+
+        row_height = proj_cell + 20
+        for i, frame in enumerate(frames):
+            col_idx = i % proj_frames_per_row
+            row_idx = i // proj_frames_per_row
+            x_base = 10 + col_idx * (proj_cell + proj_gap)
+            y_base = current_y + row_idx * row_height
+
+            canvas.create_rectangle(x_base - 1, y_base - 1,
+                                    x_base + proj_cell, y_base + proj_cell,
+                                    outline="gray")
+            canvas.create_text(x_base + 2, y_base - 9, text=f"{i}",
+                                anchor="nw", fill="#aaaacc",
+                                font=("TkDefaultFont", 7))
+
+            begin_pose(canvas, x_base, y_base, proj_scale,
+                        f"akma projectile {phase_label} frame {i}",
+                        BRICK_NATIVE, BRICK_NATIVE)
+            draw_brick(canvas, frame, tiles_raw, x_base, y_base,
+                        proj_scale, registry, show_tiles)
+            end_pose(canvas)
+
+        num_rows = (len(frames) + proj_frames_per_row - 1) // proj_frames_per_row
+        current_y += num_rows * row_height + 12
+
+    current_y += 12
+
     # Part 2: unique brick listing.
     current_y += render_brick_browser(canvas, registry, tiles_raw, current_y)
 
     return current_y - y_offset
-
 
 # ---------------------------------------------------------------------------
 # Mao1 (Jashiin, room 1) boss rendering (mao1.grp)

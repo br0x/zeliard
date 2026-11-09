@@ -23,7 +23,7 @@
             "request": "launch",
             "program": "${file}",
             "args": [
-                "${workspaceFolder}/WORK/game/0/drgn.grp"
+                "${workspaceFolder}/WORK/game/0/akma.grp"
             ],
             "console": "integratedTerminal",
         },
