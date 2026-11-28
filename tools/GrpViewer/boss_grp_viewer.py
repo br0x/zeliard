@@ -3380,7 +3380,6 @@ def render_mao1_group(data, canvas, y_offset, show_tiles=False):
     Part 2 lists every unique 2x2 brick used to compose those bodies.
     """
     TILE_SIZE = 32
-    scale = 3
     current_y = y_offset
 
     tiles_raw = data + b'\x00' * (256 * TILE_SIZE)
@@ -3397,12 +3396,12 @@ def render_mao1_group(data, canvas, y_offset, show_tiles=False):
     GRID_STEP_X = COL_STEP_UNITS * WORLD_TILE_PX  # 16
     GRID_STEP_Y = ROW_STEP_UNITS * WORLD_TILE_PX  # 16
 
-    body_scale = 2
-    cols, rows = 6, 8
+    body_scale = 3
+    cols, rows = 6, 6
     block_w = ((cols - 1) * GRID_STEP_X + 16) * body_scale
     block_h = ((rows - 1) * GRID_STEP_Y + 16) * body_scale
     poses_per_row = 4
-    body_gap_x, body_gap_y = 16, 24
+    body_gap_x, body_gap_y = 15, 18
 
     for pose_idx in range(11):
         col_idx = pose_idx % poses_per_row
@@ -3411,8 +3410,6 @@ def render_mao1_group(data, canvas, y_offset, show_tiles=False):
         y_base = current_y + row_idx * (block_h + body_gap_y)
 
         canvas.create_rectangle(x_base - 1, y_base - 1, x_base + block_w, y_base + block_h, outline="gray")
-        canvas.create_text(x_base + 4, y_base - 10, text=f"pose {pose_idx}",
-                            anchor="nw", fill="white", font=("TkDefaultFont", 7))
 
         begin_pose(canvas, x_base, y_base, body_scale, f"mao1 pose {pose_idx}", 96, 128)
         for gcol, grow, tile_group, anim_idx in compute_mao1_pose_layout(pose_idx):
@@ -3637,16 +3634,14 @@ def render_mao2_group(data, canvas, y_offset, show_tiles=False):
 
     WORLD_TILE_PX = 8
     SPRITE_PX = 16
-    body_scale = 2
+    body_scale = 3
     cols, rows = 6, 9
     block_w = ((cols - 1) * WORLD_TILE_PX + SPRITE_PX) * body_scale
     block_h = ((rows - 1) * WORLD_TILE_PX + SPRITE_PX) * body_scale
     poses_per_row = 7
-    body_gap_x, body_gap_y = 8, 8
+    body_gap_x, body_gap_y = 9, 9
 
     for direction, direction_name in ((0, "left"), (1, "right")):
-        canvas.create_text(10, current_y, text=f"Mao2 complete body — {direction_name}-facing",
-                           anchor="nw", fill="white")
         current_y += 18
 
         for pose_idx in range(14):
@@ -3657,8 +3652,6 @@ def render_mao2_group(data, canvas, y_offset, show_tiles=False):
 
             canvas.create_rectangle(x_base - 1, y_base - 1,
                                     x_base + block_w, y_base + block_h, outline="gray")
-            canvas.create_text(x_base + 3, y_base - 9, text=f"anim {pose_idx}",
-                               anchor="w", fill="white", font=("TkDefaultFont", 7))
 
             begin_pose(canvas, x_base, y_base, body_scale, f"mao2 {direction_name} anim {pose_idx}", 56, 80)
             for gcol, grow, tile_group, anim_idx in compute_mao2_pose_layout(pose_idx, direction):
