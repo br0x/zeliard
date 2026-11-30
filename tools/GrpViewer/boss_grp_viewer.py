@@ -3411,7 +3411,7 @@ def render_mao1_group(data, canvas, y_offset, show_tiles=False):
 
         canvas.create_rectangle(x_base - 1, y_base - 1, x_base + block_w, y_base + block_h, outline="gray")
 
-        begin_pose(canvas, x_base, y_base, body_scale, f"mao1 pose {pose_idx}", 96, 128)
+        begin_pose(canvas, x_base, y_base, body_scale, f"mao1 pose {pose_idx}", 96, 96)
         for gcol, grow, tile_group, anim_idx in compute_mao1_pose_layout(pose_idx):
             set_name = MAO1_FRAME_SET_BY_INDEX.get(tile_group)
             if set_name is None:
