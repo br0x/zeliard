@@ -964,11 +964,20 @@ function getEndingDialogue(key: string): string[] {
   return getList(`endingDemo.dialogue.${key}`);
 }
 
+function localizedCreditRows(entry: unknown): unknown[] | undefined {
+  if (Array.isArray(entry)) return entry;
+  if (entry && typeof entry === 'object') {
+    const rows = (entry as Record<string, unknown>).rows;
+    if (Array.isArray(rows)) return rows;
+  }
+  return undefined;
+}
+
 function localizeCreditScreens(screens: CreditScreenDef[], localized: unknown): void {
   if (!Array.isArray(localized)) return;
   screens.forEach((screen, screenIndex) => {
-    const rows = localized[screenIndex];
-    if (!Array.isArray(rows)) return;
+    const rows = localizedCreditRows(localized[screenIndex]);
+    if (!rows) return;
     rows.forEach((row, rowIndex) => {
       const target = screen.rows[rowIndex];
       if (target === undefined) return;
